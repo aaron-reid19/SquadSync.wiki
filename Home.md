@@ -1,128 +1,29 @@
 # SquadSync
 
-## Project overview
+SquadSync is a social-event discovery and planning application. Users discover nearby activities, coordinate with a Squad, compare time and activity options, and finalize a plan.
 
-SquadSync is a social-event discovery app: **Tinder for social events**. Users discover nearby activities through swipeable event cards and meet people who share their interests and availability. Private friend groups are a secondary use case.
+## Documentation map
 
-The product is designed around a clear distinction between expressing interest in an event and committing to attend it.
+| Page | Scope |
+|---|---|
+| [Technical Architecture](Technical%20Architecture.md) | Current runtime, target architecture, technology stack, and repository structure |
+| [Roadmap](Roadmap.md) | Current status matrix, implementation scope, and future Kubernetes/GitOps work |
+| [Service Catalog](Service%20Catalog.md) | Purpose, runtime, ports, routes, environment, dependencies, and implementation state for every service |
+| [Authentication and Identity](Authentication%20and%20Identity.md) | Current login/session flow and planned JWT/JWKS integration |
+| [API Contract](API%20Contract.md) | Gateway routes, service boundaries, authentication paths, and not-yet-wired APIs |
+| [Data Model](Data%20Model.md) | Implemented PostgreSQL schema and planned domain-owned persistence |
+| [Product Requirements](Product%20Requirements.md) | User journey, MVP scope, event lifecycle, product rules, and open decisions |
+| [Release Checklist](Release%20Checklist.md) | Verified repository state, current Compose checks, and future release gates |
 
-## Core user journey
+## Current state at a glance
 
-1. Create an account, choose a city or approximate location, and add interests.
-2. Optionally provide weekly availability, including a time zone.
-3. Browse nearby event cards filtered by location, interests, schedule, distance, and category.
-4. Swipe right to save an event or left to skip it. Buttons provide the same actions without gestures.
-5. Open a saved event and join while it has capacity and before its attendance deadline.
-6. Chat with the organizer and confirmed participants.
-7. See whether the event is confirmed or cancelled when its deadline is reached.
-8. Attend a confirmed event or view its visible cancellation status.
+- **Repository:** `/Users/aaronreid/Documents/SquadSync`
+- **Verified commit:** `aac95e2`
+- **Last verified date:** `2026-10-27`
+- **Current deployment path:** Docker Compose with PostgreSQL hosted externally on the home server.
+- **Target deployment model:** Kubernetes on the home server with Argo CD GitOps reconciliation.
+- **Planned public access:** Cloudflare Tunnel to a Kubernetes ingress.
+- **Frontend:** Next.js application. Browser API requests are intended to pass through the API gateway.
+- **Implementation boundary:** Auth has a PostgreSQL-backed backend foundation; domain services are scaffolds; the UI still uses seeded browser/localStorage demo data for much of its functionality.
 
-## MVP scope
-
-The MVP should support:
-
-- Account creation, sign-in, sign-out, and protected actions
-- Profiles with display name, bio, interests, and matching location
-- Publicly safe profile information; home addresses and private location details are never exposed
-- Optional weekly availability with time zones and windows that can cross midnight
-- Discovery and swipe interactions for nearby events
-- Event creation, editing, cancellation, joining, and leaving
-- Capacity enforcement, including simultaneous join attempts and duplicate-join prevention
-- Minimum attendance and an attendance deadline
-- Event chat for the organizer and currently joined participants
-- Saved, joined, and created event views
-- Identity-verification status display, with the provider and retention policy agreed before implementation
-- Personalized recommendations with explicit rule-based filters and a documented fallback
-
-## Event lifecycle
-
-Every event starts as **Pending**. At its attendance deadline:
-
-- It becomes **Confirmed** when minimum attendance is met.
-- It becomes **Cancelled** when minimum attendance is not met.
-
-The organizer counts toward minimum attendance and capacity when attending. For the MVP, if withdrawals reduce a confirmed event below its minimum before the event starts, the event is cancelled and the status is shown to participants.
-
-Past and cancelled events leave discovery and do not count toward the active-event creation limit.
-
-## Product rules
-
-- A right swipe expresses interest; it does not join the event.
-- Joining is allowed only before the deadline and while capacity remains.
-- A user can join an event only once.
-- Full, cancelled, and past events reject new joins.
-- Leaving removes the attendance and frees the space.
-- Capacity must remain correct when multiple users join at the same time.
-- Event chat is available only to the organizer and joined participants.
-- Leaving an event revokes further chat access; participants can still view cancellation details after cancellation.
-- Distance and schedule eligibility are explicit rules, even when recommendations are AI-assisted.
-- Cancelled, past, and otherwise ineligible events are excluded from recommendations.
-- If a user has not supplied availability, the app explains that recommendations are not schedule-filtered.
-- Event times are stored consistently and displayed in the viewer's time zone.
-- Public-venue locations are used for MVP events. Home addresses are not shown on profiles.
-- Blocking prevents further direct contact. Shared-event behavior must be defined before launch.
-
-## Core data entities
-
-| Entity | Purpose |
-| --- | --- |
-| User / Profile | Account, public profile, matching location, and verification state |
-| Interest | A discoverable interest or activity category |
-| UserInterest | Relationship between a user and an interest |
-| AvailabilityWindow | Weekly availability, time zone, and cross-midnight handling |
-| Event | Activity details, venue, schedule, capacity, minimum attendance, deadline, and status |
-| Swipe | A user's saved or skipped relationship to an event |
-| Attendance | A user's explicit commitment to an event |
-| Message | Persistent event-chat message with sender and timestamp |
-| Report | Safety or moderation report |
-| Block | Direct-contact restriction between users |
-
-## User stories
-
-### Required
-
-- **US-01 — Create an account:** Sign up with valid details, provide a city or approximate area, and receive clear errors for invalid or duplicate credentials.
-- **US-02 — Sign in:** Authenticate securely and protect account actions from unauthenticated access.
-- **US-03 — Manage my profile:** Update display name, bio, interests, and matching location while keeping private matching information separate from public profile information.
-- **US-04 — Verify my identity:** Show not-started, pending, verified, and unsuccessful states. Users cannot set their own verified status.
-- **US-06 — Browse and swipe events:** See activity, type, time, location, and available spaces; swipe or use buttons; filter by distance and category; exclude past and cancelled events.
-- **US-07 — Create an event:** Provide title, type, start/end time, location, and capacity. Only the organizer can edit or cancel the event.
-- **US-08 — Join or leave an event:** Explicitly join or leave, with duplicate prevention, transactional capacity enforcement, and correct rejection of unavailable events.
-- **US-09 — Chat with participants:** Let the organizer and joined participants read and send persistent messages; deny access to everyone else.
-- **US-10 — Receive recommendations:** Use agreed user and event data, return real stored event IDs, exclude ineligible events, and provide a relevant fallback when history or the model is unavailable.
-
-### Supporting
-
-- **US-05 — Set availability:** Add, edit, and remove time-zone-aware weekly windows; match against the full event duration.
-- **US-11 — View my events:** Group saved, joined, and created events, show their status, and expose only permitted actions.
-
-### Future extensions
-
-Notifications; active-event creation limits; organizer-controlled conditions; invite-only friend groups; group polls; interest-based communities; trending events; maps; and attendance achievements.
-
-## MVP demonstration scenario
-
-1. User A creates a nearby soccer event with a minimum attendance of 3 and capacity of 4, including the organizer.
-2. Users B and C discover it through location, interests, and availability, swipe right, and join.
-3. The participants coordinate through event chat.
-4. At the deadline, the event becomes confirmed because three people are attending.
-5. A second event without enough participants becomes cancelled at its deadline.
-6. A full event rejects another join attempt.
-7. A user who has reached the active-event creation limit cannot create another active event.
-
-## Open decisions before development
-
-- What identity-verification provider, data-retention policy, and user actions are required?
-- What behavior should blocking have when two blocked users share an event?
-- What is the exact active-event creation limit and how is it communicated?
-- Which fields and signals are used by the recommendation system, and how will it be evaluated against a simple filtering baseline?
-- What is included in the initial release versus the future extensions?
-
-## Suggested next steps
-
-1. Review and approve the rules and acceptance criteria.
-2. Resolve the open decisions, especially verification, blocking, creation limits, and recommendation behavior.
-3. Turn the required user stories into implementation tickets.
-4. Define the event state machine and concurrency behavior for joins and withdrawals.
-5. Build the MVP demonstration flow end to end.
-
+The repository-wide TypeScript type-check passes at the verified commit. That does not mean that the scaffolded services or demo-backed UI are production-ready.
